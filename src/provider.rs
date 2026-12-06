@@ -54,7 +54,7 @@ pub fn resolve_provider_config(
     }
     let kind = ProviderKind::from_name(name).ok_or_else(|| {
         anyhow::anyhow!(
-            "Unknown provider: '{}'. Supported: openrouter, openai, anthropic, gemini, ollama, opencode-zen, opencode-go. Run `zerostack --setup` to configure providers.",
+            "Unknown provider: '{}'. Supported: openrouter, openai, anthropic, gemini, ollama, opencode-zen, opencode-go, claude-sdk. Run `zerostack --setup` to configure providers.",
             name
         )
     })?;
@@ -112,6 +112,7 @@ pub(crate) fn default_model_for_provider(
     }
     let m = match provider {
         "anthropic" => "claude-sonnet-4-6",
+        "claude-sdk" => "claude-sonnet-5-5",
         "openai" => "gpt-5.1",
         "gemini" | "google" => "gemini-2.5-pro",
         "openrouter" => "openrouter/auto", // OpenRouter's always-valid auto-router
@@ -1491,6 +1492,17 @@ pub fn create_client(
             )?))
         }
         ProviderKind::Anthropic => build_anthropic_client(&key, base_url.as_deref()),
+        ProviderKind::ClaudeSdk => {
+            // A custom provider's base_url names a bridge that is already running.
+            let bridge = match base_url.as_deref() {
+                Some(u) => crate::claude_sdk::Endpoint {
+                    base_url: u.to_string(),
+                    token: key,
+                },
+                None => crate::claude_sdk::ensure_bridge(&key)?,
+            };
+            build_anthropic_client(&bridge.token, Some(&bridge.base_url))
+        }
         ProviderKind::Gemini => build_gemini_client(&key, base_url.as_deref()),
         ProviderKind::Ollama => build_ollama_client(&key, base_url.as_deref()),
         ProviderKind::OpenRouter => build_openrouter_client(&key, base_url.as_deref()),

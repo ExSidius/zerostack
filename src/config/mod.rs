@@ -260,7 +260,7 @@ impl Config {
             .unwrap_or(provider);
         if matches!(
             crate::auth::ProviderKind::from_name(kind_name),
-            Some(crate::auth::ProviderKind::Anthropic)
+            Some(crate::auth::ProviderKind::Anthropic | crate::auth::ProviderKind::ClaudeSdk)
         ) {
             return true;
         }

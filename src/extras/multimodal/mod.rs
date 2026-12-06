@@ -216,7 +216,7 @@ pub fn validate_for_provider(
 fn max_image_bytes(provider: &str) -> u64 {
     match provider {
         // Anthropic rejects base64 images over 5 MB.
-        "anthropic" => 5 * 1024 * 1024,
+        "anthropic" | "claude-sdk" => 5 * 1024 * 1024,
         _ => MAX_MEDIA_BYTES,
     }
 }

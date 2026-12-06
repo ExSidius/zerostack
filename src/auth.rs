@@ -11,6 +11,8 @@ pub enum ProviderKind {
     Ollama,
     OpencodeZen,
     OpencodeGo,
+    /// Claude via the Claude Agent SDK sidecar (Claude Code login, no API key).
+    ClaudeSdk,
 }
 
 impl ProviderKind {
@@ -23,6 +25,7 @@ impl ProviderKind {
             "ollama" => Some(Self::Ollama),
             "opencode-zen" => Some(Self::OpencodeZen),
             "opencode-go" => Some(Self::OpencodeGo),
+            "claude-sdk" => Some(Self::ClaudeSdk),
             _ => None,
         }
     }
@@ -37,6 +40,7 @@ impl ProviderKind {
             Self::Ollama => "ollama",
             Self::OpencodeZen => "opencode-zen",
             Self::OpencodeGo => "opencode-go",
+            Self::ClaudeSdk => "claude-sdk",
         }
     }
 
@@ -50,6 +54,8 @@ impl ProviderKind {
             Self::OpenRouter => "OPENROUTER_API_KEY",
             // One key covers both the Zen and Go catalogs.
             Self::OpencodeZen | Self::OpencodeGo => "OPENCODE_API_KEY",
+            // Only set to reach a bridge started by hand (ZS_CLAUDE_SDK_URL).
+            Self::ClaudeSdk => crate::claude_sdk::TOKEN_ENV,
         }
     }
 }
@@ -140,8 +146,12 @@ impl AuthResolver {
             }
         }
 
-        // Ollama doesn't require an API key
-        if self.provider_kind == ProviderKind::Ollama {
+        // Ollama doesn't require an API key, and claude-sdk uses the Claude
+        // Code login (its sidecar gets a per-process token instead).
+        if matches!(
+            self.provider_kind,
+            ProviderKind::Ollama | ProviderKind::ClaudeSdk
+        ) {
             return Ok(String::new());
         }
 

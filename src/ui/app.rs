@@ -190,6 +190,7 @@ impl<'a> App<'a> {
                 "ollama",
                 "opencode-zen",
                 "opencode-go",
+                "claude-sdk",
             ]
             .iter()
             .map(|s| s.to_string())

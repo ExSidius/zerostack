@@ -2,6 +2,7 @@
 
 mod agent;
 mod auth;
+mod claude_sdk;
 mod cli;
 mod config;
 mod context;

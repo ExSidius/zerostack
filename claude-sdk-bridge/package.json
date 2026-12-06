@@ -1,0 +1,19 @@
+{
+  "name": "zerostack-claude-sdk-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Anthropic Messages API server that runs Claude through the Claude Agent SDK (Claude Code login) for zerostack's claude-sdk provider.",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

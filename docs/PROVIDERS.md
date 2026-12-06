@@ -4,7 +4,7 @@ description: "Configure LLM providers in zerostack: OpenRouter, OpenAI-compatibl
 
 # Providers
 
-zerostack supports seven built-in providers and allows custom provider
+zerostack supports eight built-in providers and allows custom provider
 definitions for OpenAI-compatible endpoints.
 
 ## Built-in Providers
@@ -18,6 +18,7 @@ definitions for OpenAI-compatible endpoints.
 | Ollama       | `ollama`        | (no key required)           |
 | OpenCode Zen | `opencode-zen`  | `OPENCODE_API_KEY` (optional — without a key only the free models work) |
 | OpenCode Go  | `opencode-go`   | `OPENCODE_API_KEY`          |
+| Claude (subscription via Claude Agent SDK) | `claude-sdk` | (no key: uses the Claude Code login, see [below](#claude-subscription-claude-sdk)) |
 
 Select a provider via the config file, the `--provider` CLI flag, or the
 `ZS_PROVIDER` environment variable:
@@ -31,6 +32,78 @@ The model is set with `--model` or `ZS_MODEL`:
 ```
 zerostack --provider openai --model gpt-4o
 ```
+
+## Claude subscription (`claude-sdk`)
+
+`claude-sdk` runs Claude models on your Claude subscription through the
+Claude Agent SDK (the Claude Code login), not an API key. The SDK is
+TypeScript, so zerostack starts a small Node sidecar,
+[`claude-sdk-bridge/`](../claude-sdk-bridge/), that serves the Anthropic
+Messages API on `127.0.0.1` and runs each call through Claude Code. zerostack
+then talks to it with its normal Anthropic client.
+
+Setup (once):
+
+```
+npm ci --prefix claude-sdk-bridge   # Node 20+
+claude                              # log in to Claude Code with your subscription (/login)
+```
+
+Run:
+
+```
+zerostack --provider claude-sdk --model claude-sonnet-5-5
+zerostack -p "fix the failing test" --provider claude-sdk --model claude-opus-5-5 --accept-all
+```
+
+How it works:
+
+- One long-lived Agent SDK query per conversation (keyed by the system prompt
+  and first user message), fed in streaming-input mode.
+- zerostack's tools are given to Claude Code as an in-process MCP server
+  (`mcp__zs__<name>`, raw JSON schemas). Claude Code's built-in tools,
+  `CLAUDE.md`, settings, hooks, skills and other MCP servers are all off.
+  When Claude calls a tool, the bridge ends the HTTP response with
+  `stop_reason: tool_use`; zerostack runs the tool (with its own permission
+  checks) and its next request carries the result back into the live query.
+- Stream events pass through unchanged apart from tool names.
+- `ANTHROPIC_API_KEY` (and other API-key/base-URL/Bedrock/Vertex variables) is
+  removed from the sidecar and Claude Code environment, so it can never bill
+  the API.
+- The sidecar exits when zerostack exits. Its log is
+  `<data dir>/claude-sdk-bridge.log`.
+
+Environment variables:
+
+| Variable | Effect |
+| --- | --- |
+| `ZS_CLAUDE_SDK_URL` | Use an already-running bridge (e.g. `node claude-sdk-bridge/server.mjs`) instead of spawning one |
+| `ZS_CLAUDE_SDK_TOKEN` | Token sent as the API key to a bridge given by `ZS_CLAUDE_SDK_URL` (the bridge checks it when its own `ZS_CLAUDE_SDK_TOKEN` is set) |
+| `ZS_CLAUDE_SDK_BRIDGE_DIR` | Where `server.mjs` lives (default: `claude-sdk-bridge/` next to the binary, then in the source tree) |
+| `ZS_CLAUDE_SDK_NODE` | Node binary (default `node`) |
+| `ZS_CLAUDE_SDK_USAGE_LOG` | Bridge appends one JSON line per model call: `session`, `call`, `model`, `stop_reason`, `tool_uses`, `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens` |
+
+Per-run totals (input, output, cache read and cache write tokens, plus every
+tool call and result) are also in the saved session JSON under the data dir
+(`ZS_DATA_DIR`), as with every provider. Cost shows as 0: subscription usage
+has no per-token price.
+
+Limitations:
+
+- **Divergent history restarts the query.** Claude Code only continues
+  conversations it made itself. When zerostack sends a history that is not the
+  live query plus new user content (compaction, editing or retrying a turn,
+  an interrupted reply, changing model, thinking, tools or system prompt), the
+  bridge starts a fresh query seeded with a flattened text transcript. Earlier
+  tool calls become text, and the prompt cache starts cold.
+- Claude Code still prepends its own short identity line to the system prompt.
+- Claude Code runs in the directory zerostack was started from; the tools
+  themselves are zerostack's, so this rarely matters.
+- Thinking is shown summarized; the request's thinking budget and effort map
+  to the SDK's thinking and effort options.
+- Concurrent requests on the same conversation (same system prompt and first
+  message) restart its query; subagents with different prompts get their own.
+- Subscription rate limits apply; a usage-limit error surfaces as HTTP 429.
 
 ## Provider Recipes
 

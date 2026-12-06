@@ -11,7 +11,7 @@ Minimal coding agent written in Rust, inspired by [pi](https://pi.dev/docs/lates
 
 ## Features
 
-- **Multi-provider**: OpenRouter, OpenAI, Anthropic, Gemini, Ollama, plus custom providers
+- **Multi-provider**: OpenRouter, OpenAI, Anthropic, Gemini, Ollama, Claude subscription (Agent SDK), plus custom providers
 - **Standard tools**: all of the standard tools exposed to coding agents, as described by the opencode documentation.
 - **Permission system**: five configurable modes with per-tool patterns, session allowlists, and configurable mode-to-rule application policies
 - **Session management**: save/load/resume sessions, auto-compaction to stay within context windows
@@ -572,6 +572,7 @@ and API key env vars apply). Without it, zerostack cannot process prompts.
 - Anthropic
 - Gemini
 - Ollama
+- Claude subscription via the Claude Agent SDK (`claude-sdk`, see [docs/PROVIDERS.md](docs/PROVIDERS.md#claude-subscription-claude-sdk))
 
 Custom providers can be configured with any base URL and API key environment
 variable in `$XDG_DATA_HOME/zerostack/config.yaml` (defaults to `~/.local/share/zerostack/config.yaml`).
